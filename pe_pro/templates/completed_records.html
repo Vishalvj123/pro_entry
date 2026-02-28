@@ -1,0 +1,264 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+.page-wrap{
+  max-width:1100px;
+  margin:auto;
+  padding:10px;
+}
+
+/* ===== COMPANY CARD ===== */
+.company-card{
+  background:#fff;
+  border-radius:14px;
+  margin-bottom:16px;
+  box-shadow:0 8px 20px rgba(0,0,0,.06);
+  overflow:hidden;
+  transition:.2s;
+}
+
+.company-card.open{
+  box-shadow:0 10px 24px rgba(0,0,0,.10);
+}
+
+/* ===== COMPANY HEADER ===== */
+.company-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:16px 18px;
+  cursor:pointer;
+  background:linear-gradient(135deg,#f8fafc,#eef2f7);
+  transition:.2s;
+}
+
+.company-header:hover{
+  background:#f1f5f9;
+}
+
+.company-name{
+  font-weight:700;
+  font-size:16px;
+}
+
+.company-meta{
+  font-size:12px;
+  color:#64748b;
+  margin-top:2px;
+}
+
+.arrow{
+  font-size:18px;
+  transition:transform .3s ease;
+}
+
+.company-card.open .arrow{
+  transform:rotate(90deg);
+}
+
+/* ===== ITEM TABLE ===== */
+.item-table{
+  display:none;
+  padding:12px 18px 18px;
+  animation:fadeIn .25s ease-in-out;
+}
+
+.company-card.open .item-table{
+  display:block;
+}
+
+@keyframes fadeIn{
+  from{opacity:0; transform:translateY(-5px)}
+  to{opacity:1; transform:translateY(0)}
+}
+
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:14px;
+}
+
+th,td{
+  padding:10px;
+  border-bottom:1px solid #e5e7eb;
+}
+
+th{
+  background:#f8fafc;
+  font-weight:600;
+  font-size:13px;
+  text-transform:uppercase;
+  color:#64748b;
+}
+
+/* ===== TABLET ===== */
+@media(max-width:992px){
+  table{
+    font-size:13px;
+  }
+  th,td{
+    padding:8px;
+  }
+}
+
+/* ===== MOBILE ===== */
+@media(max-width:768px){
+
+  table{
+    font-size: 10px;
+  }
+
+
+
+ th, td{
+    padding:6px 4px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+}
+
+</style>
+
+<div class="container page-wrap">
+
+<h5 class="mb-4 fw-bold">Completed Goods Records</h5>
+<!-- ===== GLOBAL FILTER ===== -->
+<div class="mb-3">
+  <input type="text"
+         id="globalFilter"
+         class="form-control"
+         placeholder="Search company, location, date, created by, checked by..."
+         onkeyup="filterRecords()">
+</div>
+
+
+{% for company, data in records.items %}
+<div class="company-card">
+
+  <!-- HEADER -->
+  <div class="company-header" onclick="toggleCompany(this)">
+    <div>
+      <div class="company-name">{{ company }}</div>
+      <div class="company-meta">📍 {{ data.address|default:"Location not set" }}</div>
+      <div class="company-meta">
+        {{ data.items|length }} items completed
+      </div>
+    </div>
+    <div class="arrow">▸</div>
+  </div>
+
+  <!-- ITEM TABLE -->
+  <div class="item-table">
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Qty</th>
+          <th>Created By</th>
+          <th>Created At</th>
+          <th>Checked By</th>
+          <th>Checked At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in data.items %}
+        <tr>
+          <td data-label="Item">
+            <strong>{{ r.item_name|default:"Item" }}</strong>
+          </td>
+          <td data-label="Quantity">
+            {{ r.count }}
+          </td>
+          <td data-label="Created By">
+            {{ r.created_by.username }}
+          </td>
+          <td data-label="Created At">
+            {{ r.created_at|date:"d-m-Y h:i A" }}
+          </td>
+          <td data-label="Checked By">
+            {{ r.checked_by.username }}
+          </td>
+          <td data-label="Checked At">
+            {{ r.checked_at|date:"d-m-Y h:i A" }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% empty %}
+<div class="text-muted text-center mt-4">
+  No completed records found
+</div>
+{% endfor %}
+
+</div>
+
+<script>
+function toggleCompany(el){
+  el.parentElement.classList.toggle("open");
+}
+
+function filterRecords(){
+
+  const value = document
+    .getElementById("globalFilter")
+    .value
+    .toLowerCase()
+    .trim();
+
+  const companyCards = document.querySelectorAll(".company-card");
+
+  companyCards.forEach(card => {
+
+    const companyText =
+      card.querySelector(".company-name")
+          .innerText
+          .toLowerCase();
+
+    const rows = card.querySelectorAll("tbody tr");
+
+    let companyMatch = companyText.includes(value);
+    let anyRowMatch = false;
+
+    rows.forEach(row=>{
+      const rowText = row.innerText.toLowerCase();
+
+      if(value === ""){
+        row.style.display = "";   // 🔥 Reset all rows
+        anyRowMatch = true;
+      }
+      else if(rowText.includes(value)){
+        row.style.display = "";
+        anyRowMatch = true;
+      }
+      else{
+        row.style.display = "none";
+      }
+    });
+
+    // If company name matches, show ALL rows
+    if(companyMatch && value !== ""){
+      rows.forEach(row => row.style.display = "");
+      anyRowMatch = true;
+    }
+
+    if(companyMatch || anyRowMatch){
+      card.style.display = "";
+      card.classList.add("open");
+    }else{
+      card.style.display = "none";
+      card.classList.remove("open");
+    }
+
+  });
+
+}
+</script>
+
+
+{% endblock %}

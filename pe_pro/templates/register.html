@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+
+<style>
+body{
+    background:#f1f3f6;
+}
+.wrapper{min-height:88vh;}
+.left-side{
+    background: rgb(237,28,36);
+    color:white;
+    border-radius:16px 0 0 16px;
+}
+.right-side{
+    border-radius:0 16px 16px 0;
+    background:white;
+}
+.form-label{color: rgb(66,66,66);}
+.brand-logo{
+    width:210px;
+    height:auto;
+    margin-bottom:12px;
+}
+.form-control,.form-select{
+    height:44px;
+    border-radius:10px;
+    border:1px solid #dcdfe6;
+}
+.btn-primary{
+    height:44px;
+    border-radius:10px;
+    background: rgb(237,28,36);
+    border:none;
+}
+@media(max-width:768px){
+  .left-side{display:none;}
+  .right-side{border-radius:16px;}
+
+}
+</style>
+
+<div class="container">
+<div class="row justify-content-center wrapper align-items-center">
+<div class="col-md-9">
+<div class="card border-0 shadow-sm">
+<div class="row g-0">
+
+<!-- LEFT -->
+<div class="col-md-6 left-side d-flex align-items-center justify-content-center">
+<div class="text-center p-4">
+<img src="{% static 'img/register.png' %}" class="brand-logo">
+<h5>Company Goods App</h5>
+<p class="text-white-50">User Management</p>
+</div>
+</div>
+
+<!-- RIGHT -->
+<div class="col-md-6 right-side">
+<div class="p-4 p-md-5">
+
+<h5 class="mb-3" style="color: rgb(237,28,36)">Create User</h5>
+
+<form id="createUserForm">
+
+<div class="mb-3">
+<label class="form-label">Username</label>
+<input id="username" class="form-control" placeholder="Enter username" required>
+</div>
+
+<div class="mb-3 position-relative">
+<label class="form-label">Password</label>
+<input id="pass" type="password" class="form-control" placeholder="Enter password" required>
+<span onclick="toggle()" style="position:absolute; right:12px; top:36px; cursor:pointer;">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+stroke="currentColor" stroke-width="1"
+stroke-linecap="round" stroke-linejoin="round">
+<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+</span>
+</div>
+
+<div class="mb-4">
+<label class="form-label">Role</label>
+<select id="role" class="form-select">
+<option value="staff">Staff</option>
+<!-- <option value="viewer">Viewer</option> -->
+<option value="admin">Admin</option>
+</select>
+</div>
+
+<button type="submit" class="btn btn-primary w-100">
+Create User
+</button>
+
+</form>
+
+</div>
+</div>
+
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+
+/* ===== ADMIN CHECK ===== */
+(function(){
+
+    const token = localStorage.getItem("access");
+    const role = localStorage.getItem("role");
+
+    if(!token){
+        alert("Session expired. Please login again.");
+        window.location.href = "/";
+        return;
+    }
+
+    if(role !== "admin"){
+        alert("Access Denied");
+        window.location.href = "/dashboard/";
+    }
+
+})();
+
+/* ===== TOGGLE PASSWORD ===== */
+function toggle(){
+  var x = document.getElementById("pass");
+  x.type = x.type === "password" ? "text" : "password";
+}
+
+/* ===== CREATE USER API CALL ===== */
+document.getElementById("createUserForm")
+.addEventListener("submit", async function(e){
+
+    e.preventDefault();
+
+    const token = localStorage.getItem("access");   // ✅ FIXED
+
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("pass").value.trim();
+    const roleValue = document.getElementById("role").value;
+
+    if(!username || !password){
+        alert("Username and password required");
+        return;
+    }
+
+    try{
+        const response = await fetch("/api/create-user/",{
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json",
+                "Authorization":"Bearer " + token   // ✅ correct header
+            },
+            body: JSON.stringify({
+                username: username,
+                password: password,
+                role: roleValue
+            })
+        });
+
+        const data = await response.json();
+
+        if(response.status === 401){
+            alert("Session expired. Login again.");
+            localStorage.clear();
+            window.location.href = "/";
+            return;
+        }
+
+        if(response.status === 403){
+            alert("Only admin can create users.");
+            return;
+        }
+
+        if(response.ok){
+            alert("User Created Successfully");
+            window.location.href="/dashboard/";
+        }else{
+            alert(data.error || "Error creating user");
+        }
+
+    }catch(err){
+        alert("Server error");
+    }
+
+});
+</script>
+
+{% endblock %}

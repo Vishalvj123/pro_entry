@@ -1,0 +1,506 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+
+/* PAGE */
+body{
+  background:#f3f4f6;
+}
+
+/* HEADER */
+.page-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:20px;
+}
+
+.page-title{
+  font-size:18px;
+  font-weight:600;
+}
+
+.counter-badge{
+  background:#111827;
+  color:#fff;
+  padding:6px 14px;
+  border-radius:30px;
+  font-size:13px;
+}
+
+/* CATEGORY TABS */
+.category-tabs{
+  display:flex;
+  gap:10px;
+  margin-bottom:20px;
+  flex-wrap:wrap;
+}
+
+.tab-btn{
+  padding:8px 16px;
+  border-radius:30px;
+  border:1px solid #d1d5db;
+  background:#fff;
+  cursor:pointer;
+  font-size:13px;
+  transition:.2s ease;
+}
+
+.tab-btn.active{
+  background:#111827;
+  color:#fff;
+  border-color:#111827;
+}
+
+/* CATEGORY CONTENT */
+.category-content{
+  display:none;
+}
+
+.category-content.active{
+  display:block;
+}
+
+/* CATEGORY CARD */
+.category-card{
+  background:#ffffff;
+  border-radius:14px;
+  padding:16px;
+  box-shadow:0 4px 15px rgba(0,0,0,.05);
+}
+
+/* ITEM ROW */
+.item-row{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  padding:10px 0;
+  border-bottom:1px solid #f1f5f9;
+}
+
+.item-row:last-child{
+  border-bottom:none;
+}
+
+/* IMAGE */
+.thumb{
+  width:60px;
+  height:60px;
+  object-fit:cover;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+/* ITEM NAME */
+.item-name{
+  font-weight:500;
+  flex:1;
+}
+
+/* CHECKBOX */
+.chk{
+  width:20px;
+  height:20px;
+  accent-color:#16a34a;
+  cursor:pointer;
+}
+
+/* RECEIVE BUTTON */
+#receiveBtn{
+  padding:8px 16px;
+  border-radius:8px;
+  font-weight:600;
+  display:none;
+}
+
+/* ================= MODAL UPGRADED ================= */
+
+.img-modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.85);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:9999;
+  overflow:hidden;
+}
+
+.img-box{
+  position:relative;
+  max-width:95%;
+  max-height:95%;
+  overflow:hidden;
+}
+
+.img-box img{
+  max-width:100%;
+  max-height:85vh;
+  border-radius:8px;
+  cursor:grab;
+  transition:transform 0.2s ease;
+
+}
+
+.close-btn{
+  position:absolute;
+  top:10px;
+  right:10px;
+  background:#ef4444;
+  color:#fff;
+  border:none;
+  border-radius:50%;
+  width:30px;
+  height:30px;
+  font-weight:bold;
+  z-index:10;
+}
+
+</style>
+
+<div class="container">
+
+<div class="page-header">
+  <div class="page-title">{{ company }} – Items</div>
+
+  <div class="d-flex align-items-center gap-3">
+    <div class="counter-badge">
+      Checked <span id="checkedCount">{{ checked_count }}</span> / {{ total_count }}
+    </div>
+
+    {% if not completed_mode %}
+    <button id="receiveBtn"
+            class="btn btn-success btn-sm"
+            onclick="markAllReceived()">
+      ✓ Mark All Received
+    </button>
+    {% endif %}
+
+    <a href="{% url 'goods_kanban' %}"
+       class="btn btn-outline-dark btn-sm">
+       Back
+    </a>
+  </div>
+</div>
+
+<!-- CATEGORY TABS -->
+<div class="category-tabs">
+  {% for category, cat_items in grouped_items.items %}
+    <button class="tab-btn {% if forloop.first %}active{% endif %}"
+            onclick="showTab('tab{{ forloop.counter }}', this)">
+      {{ category }}
+    </button>
+  {% endfor %}
+</div>
+
+<!-- CATEGORY CONTENT -->
+{% for category, cat_items in grouped_items.items %}
+
+<div id="tab{{ forloop.counter }}"
+     class="category-content {% if forloop.first %}active{% endif %}">
+
+  <div class="category-card">
+
+    {% for i in cat_items %}
+    <div class="item-row">
+
+      {% if i.image %}
+        <img src="{{ i.image.url }}"
+             class="thumb"
+             onclick="openImg('{{ i.image.url }}')">
+      {% endif %}
+
+      <div class="item-name">
+        {{ i.item_name|default:"Item" }}
+      </div>
+
+      <input type="checkbox"
+             class="chk"
+             data-id="{{ i.id }}"
+             {% if i.is_temp_checked %}checked{% endif %}
+             {% if completed_mode %}disabled{% endif %}>
+
+    </div>
+    {% endfor %}
+
+  </div>
+
+</div>
+
+{% endfor %}
+
+</div>
+
+<!-- IMAGE MODAL -->
+<div class="img-modal" id="imgModal">
+  <div class="img-box">
+    <button class="close-btn" onclick="closeImg()">×</button>
+    <img id="bigImg">
+  </div>
+</div>
+
+<script>
+
+/* ================= JWT ================= */
+
+const token = localStorage.getItem("access");
+const role = localStorage.getItem("role");
+
+if (!token) {
+    alert("Session expired. Please login again.");
+    window.location.href = "/";
+}
+
+/* ROLE CONTROL */
+if(role !== "admin" && role !== "staff"){
+  document.querySelectorAll(".chk").forEach(cb=>{
+    cb.style.display = "none";
+  });
+}
+
+/* TAB SWITCHING */
+function showTab(tabId, btn){
+  document.querySelectorAll(".category-content")
+    .forEach(el => el.classList.remove("active"));
+
+  document.querySelectorAll(".tab-btn")
+    .forEach(el => el.classList.remove("active"));
+
+  document.getElementById(tabId)
+    .classList.add("active");
+
+  btn.classList.add("active");
+}
+
+/* CHECK LOGIC */
+document.querySelectorAll(".chk").forEach(cb=>{
+  cb.addEventListener("change", async ()=>{
+
+    const res = await fetch("/api/item/check/",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer " + token
+      },
+      body: JSON.stringify({
+        item_id: cb.dataset.id
+      })
+    });
+
+    if(res.status === 401){
+        alert("Session expired. Please login again.");
+        localStorage.clear();
+        window.location.href = "/";
+        return;
+    }
+
+    if(!res.ok){
+        alert("Error updating item");
+        cb.checked = !cb.checked;
+        return;
+    }
+
+    updateCounter();
+  });
+});
+
+/* COUNTER */
+function updateCounter(){
+    const total = document.querySelectorAll(".chk").length;
+    const checked = document.querySelectorAll(".chk:checked").length;
+
+    document.getElementById("checkedCount").innerText = checked;
+
+    const btn = document.getElementById("receiveBtn");
+    if(btn){
+        btn.style.display = (checked === total && total > 0) ? "block" : "none";
+    }
+}
+
+/* FINALIZE */
+async function markAllReceived(){
+
+    const res = await fetch("/api/batch/finalize/",{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json",
+            "Authorization":"Bearer " + token
+        },
+        body: JSON.stringify({
+            batch_id: "{{ batch_id }}"
+        })
+    });
+
+    if(res.status === 401){
+        alert("Session expired. Please login again.");
+        localStorage.clear();
+        window.location.href = "/";
+        return;
+    }
+
+    if(res.ok){
+        window.location.href = "{% url 'goods_kanban' %}";
+    }else{
+        alert("Finalize failed");
+    }
+}
+
+/* ================= ZOOM IMAGE LOGIC ================= */
+
+/* ================= ZOOM IMAGE LOGIC (UPDATED FIXED VERSION) ================= */
+
+let scale = 1;
+let posX = 0;
+let posY = 0;
+
+let startX = 0;
+let startY = 0;
+let isDragging = false;
+
+let initialDistance = 0;
+let initialScale = 1;
+let pinchCenter = { x: 0, y: 0 };
+
+const modal = document.getElementById("imgModal");
+const img = document.getElementById("bigImg");
+
+/* Apply transform */
+function updateTransform() {
+  img.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
+}
+
+/* OPEN IMAGE */
+function openImg(url){
+  scale = 1;
+  posX = 0;
+  posY = 0;
+  img.src = url;
+  updateTransform();
+  modal.style.display = "flex";
+}
+
+/* CLOSE IMAGE */
+function closeImg(){
+  modal.style.display = "none";
+}
+
+/* ================= DESKTOP WHEEL ZOOM ================= */
+img.addEventListener("wheel", function(e){
+  e.preventDefault();
+
+  const rect = img.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+
+  const zoom = e.deltaY < 0 ? 1.1 : 0.9;
+  const newScale = Math.min(Math.max(1, scale * zoom), 5);
+
+  const dx = mouseX - rect.width / 2;
+  const dy = mouseY - rect.height / 2;
+
+  posX -= dx * (newScale / scale - 1);
+  posY -= dy * (newScale / scale - 1);
+
+  scale = newScale;
+  updateTransform();
+});
+
+/* ================= DESKTOP DRAG ================= */
+img.addEventListener("mousedown", function(e){
+  if(scale <= 1) return;
+
+  isDragging = true;
+  startX = e.clientX - posX;
+  startY = e.clientY - posY;
+  img.style.cursor = "grabbing";
+});
+
+document.addEventListener("mousemove", function(e){
+  if(!isDragging) return;
+
+  posX = e.clientX - startX;
+  posY = e.clientY - startY;
+  updateTransform();
+});
+
+document.addEventListener("mouseup", function(){
+  isDragging = false;
+  img.style.cursor = "grab";
+});
+
+/* ================= MOBILE PINCH ZOOM ================= */
+modal.addEventListener("touchstart", function(e){
+
+  if(e.touches.length === 2){
+    initialDistance = getDistance(e.touches);
+    initialScale = scale;
+
+    pinchCenter = getMidpoint(e.touches);
+  }
+
+  if(e.touches.length === 1 && scale > 1){
+    startX = e.touches[0].clientX - posX;
+    startY = e.touches[0].clientY - posY;
+  }
+
+});
+
+modal.addEventListener("touchmove", function(e){
+
+  if(e.touches.length === 2){
+    e.preventDefault();
+
+    const rect = img.getBoundingClientRect();
+    const newDistance = getDistance(e.touches);
+
+    let newScale = initialScale * (newDistance / initialDistance);
+    newScale = Math.min(Math.max(1, newScale), 5);
+
+    const centerX = pinchCenter.x - rect.left;
+    const centerY = pinchCenter.y - rect.top;
+
+    const dx = centerX - rect.width / 2;
+    const dy = centerY - rect.height / 2;
+
+    posX -= dx * (newScale / scale - 1);
+    posY -= dy * (newScale / scale - 1);
+
+    scale = newScale;
+    updateTransform();
+  }
+
+  /* One finger drag */
+  if(e.touches.length === 1 && scale > 1){
+    posX = e.touches[0].clientX - startX;
+    posY = e.touches[0].clientY - startY;
+    updateTransform();
+  }
+
+});
+
+function getDistance(touches){
+  const dx = touches[0].clientX - touches[1].clientX;
+  const dy = touches[0].clientY - touches[1].clientY;
+  return Math.sqrt(dx*dx + dy*dy);
+}
+
+function getMidpoint(touches){
+  return {
+    x: (touches[0].clientX + touches[1].clientX) / 2,
+    y: (touches[0].clientY + touches[1].clientY) / 2
+  };
+}
+
+/* CLOSE ON BACKGROUND CLICK */
+modal.addEventListener("click", function(e){
+  if(e.target === modal){
+    closeImg();
+  }
+});
+
+updateCounter();
+
+</script>
+
+{% endblock %}

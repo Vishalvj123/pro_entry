@@ -1,0 +1,292 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+html { -webkit-text-size-adjust: 100%; }
+
+.table-wrap{
+  max-width:1000px;
+  margin:auto;
+}
+
+/* HEADER */
+.header-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:14px;
+  gap:10px;
+}
+
+.back-btn{
+  border:none;
+  background:#eef2ff;
+  padding:8px 14px;
+  border-radius:10px;
+  font-size:16px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.save-btn{
+  border:none;
+  background:linear-gradient(135deg,#22c55e,#16a34a);
+  color:white;
+  padding:8px 16px;
+  border-radius:10px;
+  font-weight:600;
+  font-size:16px;
+  box-shadow:0 4px 10px rgba(0,0,0,.1);
+}
+
+/* CARD */
+.card-box{
+  background:white;
+  border-radius:14px;
+  padding:14px;
+  box-shadow:0 8px 18px rgba(0,0,0,.06);
+}
+
+/* IMAGE */
+.thumb{
+  width:70px;
+  border-radius:10px;
+  cursor:pointer;
+  transition:.2s;
+}
+.thumb:hover{ transform:scale(1.05); }
+
+/* MODALS */
+.modal{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.6);
+  justify-content:center;
+  align-items:center;
+  z-index:9999;
+}
+.modal img{
+  max-width:92%;
+  max-height:92%;
+  border-radius:14px;
+}
+
+/* CONFIRM POPUP */
+.confirm-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.45);
+  display:none;
+  justify-content:center;
+  align-items:center;
+  z-index:10000;
+}
+
+.confirm-box{
+  width:380px;
+  background:#fff;
+  border-radius:16px;
+  padding:20px;
+  box-shadow:0 12px 30px rgba(0,0,0,.2);
+}
+
+.confirm-title{
+  font-weight:700;
+  font-size:22px;
+  margin-bottom:10px;
+}
+
+.confirm-text{
+  font-size:15px;
+  color:#555;
+  margin-bottom:16px;
+}
+
+.confirm-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+}
+
+.btn-cancel{
+  border:none;
+  background:#e5e7eb;
+  padding:8px 14px;
+  border-radius:8px;
+  font-weight:600;
+}
+
+.btn-yes{
+  border:none;
+  background:linear-gradient(135deg,#22c55e,#16a34a);
+  color:#fff;
+  padding:8px 16px;
+  border-radius:8px;
+  font-weight:600;
+}
+
+.btn-danger-confirm{
+  background:linear-gradient(135deg,#ef4444,#dc2626);
+  color:white;
+}
+</style>
+
+<div class="container table-wrap">
+
+<div class="header-bar">
+  <button class="back-btn"
+          onclick="window.location.href='{% url 'goods_add' %}'">
+    ← Back
+  </button>
+
+  <button class="save-btn" onclick="saveAll()">
+    Save Entry
+  </button>
+</div>
+
+<h5 class="fw-bold mb-3">Added Items</h5>
+
+<div class="card-box">
+<table class="table align-middle">
+<thead>
+<tr>
+  <th width="100">Image</th>
+  <th>Item</th>
+  <th width="60"></th>
+</tr>
+</thead>
+<tbody id="itemBody"></tbody>
+</table>
+</div>
+</div>
+
+<!-- IMAGE MODAL -->
+<div class="modal" id="imgModal" onclick="this.style.display='none'">
+  <img id="modalImg">
+</div>
+
+<!-- CONFIRM -->
+<div id="confirmModal" class="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title">Confirm Entry</div>
+    <div class="confirm-text">
+      Company: <strong id="confirmCompany"></strong><br>
+      Total Items: <strong id="confirmCount"></strong>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-yes" onclick="confirmSave()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let items  = JSON.parse(localStorage.getItem("goods_items") || "[]");
+let images = JSON.parse(localStorage.getItem("goods_images") || "[]");
+const body = document.getElementById("itemBody");
+
+/* RENDER */
+function render(){
+
+ body.innerHTML = "";
+
+ if(!items.length){
+   body.innerHTML = `
+   <tr>
+     <td colspan="3" class="text-center text-muted py-4">
+       No items added
+     </td>
+   </tr>`;
+   return;
+ }
+
+ items.forEach((it,i)=>{
+   body.innerHTML += `
+   <tr>
+     <td>
+       <img src="${images[i]}" class="thumb"
+            onclick="openImg('${images[i]}')">
+     </td>
+     <td><strong>${it.item_name || "Item"}</strong></td>
+     <td class="text-center">
+       <button class="btn btn-sm btn-outline-danger"
+               onclick="deleteItem(${i})">✕</button>
+     </td>
+   </tr>`;
+ });
+}
+
+/* DELETE */
+function deleteItem(i){
+ items.splice(i,1);
+ images.splice(i,1);
+
+ localStorage.setItem("goods_items", JSON.stringify(items));
+ localStorage.setItem("goods_images", JSON.stringify(images));
+
+ render();
+}
+
+/* IMAGE */
+function openImg(src){
+ modalImg.src = src;
+ imgModal.style.display="flex";
+}
+
+/* SAVE */
+function saveAll(){
+
+ const company = localStorage.getItem("company_name");
+
+ if(!company || !items.length) return;
+
+ document.getElementById("confirmCompany").innerText = company;
+ document.getElementById("confirmCount").innerText = items.length;
+
+ document.getElementById("confirmModal").style.display="flex";
+}
+
+function closeConfirm(){
+ document.getElementById("confirmModal").style.display="none";
+}
+
+async function confirmSave(){
+
+ closeConfirm();
+
+ const company = localStorage.getItem("company_name");
+
+ const payload = {
+   company: company,
+   items: items.map((it,i)=>({
+     item_name: it.item_name,
+     image: images[i]
+   }))
+ };
+
+ try{
+   const response = await fetch("{% url 'save_items' %}",{
+     method:"POST",
+     headers:{
+       "Content-Type":"application/json"
+     },
+     body: JSON.stringify(payload)
+   });
+
+   if(response.ok){
+     localStorage.removeItem("goods_items");
+     localStorage.removeItem("goods_images");
+     localStorage.removeItem("company_name");
+     window.location.href="{% url 'goods_add' %}";
+   }
+
+ }catch(e){
+   alert("Save failed.");
+ }
+}
+
+render();
+</script>
+
+{% endblock %}

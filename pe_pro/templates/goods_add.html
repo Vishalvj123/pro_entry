@@ -1,0 +1,566 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<style>
+.container-wrapper{
+    max-width:700px;
+    margin:auto;
+    padding:10px;
+}
+
+/* Header */
+.entry-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:15px;
+}
+
+.company-info{
+    font-weight:600;
+}
+
+.company-info span{
+    color:#414040;
+}
+
+.company-location{
+    width: 280px ;
+    font-size:10px;
+    color:#6b7280;
+}
+
+/* Card */
+.entry-card{
+    background:#fff;
+    border-radius:16px;
+    padding:18px;
+    box-shadow:0 8px 25px rgba(0,0,0,0.06);
+}
+
+/* Camera */
+.camera-box{
+    position:relative;
+    width:100%;
+    aspect-ratio:4/3;
+    background:#000;
+    border-radius:16px;
+    overflow:hidden;
+    margin-bottom:15px;
+}
+
+video, canvas{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+}
+
+/* Capture button */
+.capture-btn{
+    position:absolute;
+    bottom:15px;
+    left:50%;
+    transform:translateX(-50%);
+    width:65px;
+    height:65px;
+    border-radius:50%;
+    background:#fff;
+    border:4px solid #dc2626;
+    cursor:pointer;
+}
+
+.retake-btn{
+    position:absolute;
+    bottom:15px;
+    left:15px;
+    background:#fff;
+    border-radius:50%;
+    padding:6px 10px;
+    display:none;
+}
+
+/* Live list */
+.live-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:15px;
+}
+
+.live-list{
+    margin-top:10px;
+    height:250px;
+    max-height:250px;
+    overflow-y:auto;
+    border-top:1px solid #eee;
+}
+
+.live-item{
+    display:flex;
+    gap:10px;
+    padding:8px 0;
+    border-bottom:1px solid #eee;
+}
+
+.live-item img{
+    width:60px;
+    height:60px;
+    object-fit:cover;
+    border-radius:8px;
+}
+
+.category-badge{
+    font-size:11px;
+    padding:3px 8px;
+    border-radius:20px;
+    background:#e0f2fe;
+    color:#0369a1;
+}
+
+.delete-btn{
+    margin-left:auto;
+    cursor:pointer;
+    color:red;
+    font-weight:bold;
+}
+/* IMAGE MODAL */
+.img-modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.6);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:9999;
+}
+
+.img-box{
+  background:#fff;
+  border-radius:12px;
+  max-width:90%;
+  max-height:90%;
+  padding:10px;
+  position:relative;
+}
+
+.img-box img{
+  max-width:100%;
+  max-height:80vh;
+  border-radius:8px;
+}
+
+.close-btn{
+  position:absolute;
+  top:8px;
+  right:8px;
+  background:#ef4444;
+  color:#fff;
+  border:none;
+  border-radius:50%;
+  width:30px;
+  height:30px;
+  font-size:16px;
+  cursor:pointer;
+}
+</style>
+
+<div class="container-wrapper">
+
+    <!-- Header -->
+    <div class="entry-header">
+        <div class="company-info">
+            Company: <span id="companyName"></span><br>
+            <div class="company-location">
+                Location: <span id="companyLocation">Loading...</span>
+            </div>
+        </div>
+
+        <div style="width:160px;">
+            <select id="categorySelect" class="form-select">
+              <option value="">Select Category</option>
+              {% for cat in categories %}
+                <option value="{{ cat.id }}">{{ cat.name }}</option>
+              {% endfor %}
+                <option value="__new__">+ Create New Category</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Card -->
+    <div class="entry-card">
+
+        <!-- Camera -->
+        <div class="camera-box">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas" style="display:none;"></canvas>
+
+            <div class="retake-btn btn btn-light btn-lg border border-danger" id="retakeBtn">↺</div>
+            <div class="capture-btn" id="captureBtn"></div>
+            <button id="switchCamBtn"
+              class="btn btn-light btn-sm"
+              style="position:absolute; top:15px; right:15px;">
+              🔄
+            </button>
+        </div>
+
+        <!-- Item Name -->
+        <input id="itemName" class="form-control mb-2"
+               placeholder="Item Name (optional)">
+
+        <!-- Add Button -->
+        <button class="btn btn-success w-100" id="addBtn">
+            + Add Item
+        </button>
+
+        <!-- Live Header -->
+        <div class="live-header">
+          <strong>
+              Live Items 
+            (<span id="itemCount">0</span>)
+          </strong>
+
+          <button class="btn btn-primary btn-sm" id="confirmBtn">
+            Confirm
+          </button>
+        </div>
+
+        <!-- Live List -->
+        <div class="live-list" id="itemList"></div>
+
+    </div>
+<!-- IMAGE PREVIEW MODAL -->
+<div class="img-modal" id="imgModal" onclick="closeImg()">
+  <div class="img-box" onclick="event.stopPropagation()">
+    <button class="close-btn" onclick="closeImg()">×</button>
+    <img id="bigImg">
+  </div>
+</div>
+</div>
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const captureBtn = document.getElementById("captureBtn");
+const retakeBtn = document.getElementById("retakeBtn");
+const addBtn = document.getElementById("addBtn");
+const confirmBtn = document.getElementById("confirmBtn");
+const itemList = document.getElementById("itemList");
+const categorySelect = document.getElementById("categorySelect");
+
+let capturedImage = null;
+let tempItems = [];
+
+/* ================= CATEGORY CREATE SUPPORT ================= */
+
+// Add "+ Create New Category" option if not exists
+if (categorySelect && !categorySelect.querySelector('option[value="__new__"]')) {
+    const createOption = document.createElement("option");
+    createOption.value = "__new__";
+    createOption.text = "+ Create New Category";
+    categorySelect.appendChild(createOption);
+}
+
+categorySelect.addEventListener("change", async function(){
+
+    if(this.value === "__new__"){
+
+        const newName = prompt("Enter new category name");
+
+        if(!newName){
+            this.value = "";
+            return;
+        }
+
+        try{
+
+            const response = await apiFetch("/api/create-category/",{
+                method:"POST",
+                headers:{
+                    "Content-Type":"application/json"
+                },
+                body: JSON.stringify({ name: newName })
+            });
+
+            const data = await response.json();
+
+            if(response.ok){
+
+                const option = document.createElement("option");
+                option.value = data.id;
+                option.text = data.name;
+
+                categorySelect.insertBefore(option, categorySelect.lastElementChild);
+                categorySelect.value = data.id;
+
+                alert("Category created successfully");
+
+            }else{
+                alert(data.error || "Error creating category");
+                categorySelect.value = "";
+            }
+
+        }catch(err){
+            alert("Server error");
+            categorySelect.value = "";
+        }
+    }
+});
+
+/* ================= COMPANY ================= */
+
+const companyName = localStorage.getItem("company_name");
+const companyId = localStorage.getItem("company_id");
+
+const companyLocationEl = document.getElementById("companyLocation");
+const companyNameEl = document.getElementById("companyName");
+
+if (companyNameEl) {
+    companyNameEl.innerText = companyName || "-";
+}
+
+if (companyId && companyLocationEl) {
+
+    apiFetch(`/company/location/?company_id=${companyId}`)
+        .then(res => res.json())
+        .then(data => {
+            companyLocationEl.innerText =
+                data.location || "Not saved";
+        })
+        .catch(() => {
+            companyLocationEl.innerText = "Not saved";
+        });
+
+} else if (companyLocationEl) {
+    companyLocationEl.innerText = "Not saved";
+}
+
+/* ================= CAMERA INIT ================= */
+
+let currentFacingMode = "environment";
+let currentStream = null;
+
+async function startCamera() {
+
+    try {
+
+        if (currentStream) {
+            currentStream.getTracks().forEach(track => track.stop());
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: currentFacingMode }
+        });
+
+        currentStream = stream;
+        video.srcObject = stream;
+
+    } catch (err) {
+        console.error("Camera error:", err);
+        alert("Camera access denied or not available");
+    }
+}
+
+if (video && navigator.mediaDevices?.getUserMedia) {
+    startCamera();
+}
+
+/* ================= SWITCH CAMERA ================= */
+
+const switchBtn = document.getElementById("switchCamBtn");
+
+if (switchBtn) {
+    switchBtn.onclick = () => {
+
+        currentFacingMode =
+            currentFacingMode === "environment"
+                ? "user"
+                : "environment";
+
+        startCamera();
+    };
+}
+
+/* ================= CAPTURE ================= */
+
+if (captureBtn) {
+captureBtn.onclick = () => {
+
+    if (!video.videoWidth) {
+        alert("Camera not ready");
+        return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    capturedImage = canvas.toDataURL("image/jpeg", 0.9);
+
+    video.style.display = "none";
+    canvas.style.display = "block";
+    retakeBtn.style.display = "block";
+};
+}
+
+/* ================= RETAKE ================= */
+
+if (retakeBtn) {
+retakeBtn.onclick = () => {
+    canvas.style.display = "none";
+    video.style.display = "block";
+    retakeBtn.style.display = "none";
+    capturedImage = null;
+};
+}
+
+/* ================= ADD ITEM ================= */
+
+if (addBtn) {
+addBtn.onclick = () => {
+
+    if (!capturedImage) {
+        alert("Capture image first");
+        return;
+    }
+
+    const categoryId = categorySelect?.value;
+
+    if (!categoryId || categoryId === "__new__") {
+        alert("Select category");
+        return;
+    }
+
+    const name = document.getElementById("itemName")?.value;
+    const categoryText =
+        categorySelect.options[categorySelect.selectedIndex].text;
+
+    tempItems.push({
+        image: capturedImage,
+        item_name: name,
+        category_id: Number(categoryId),
+        category_name: categoryText
+    });
+
+    renderLiveList();
+
+    retakeBtn.click();
+    document.getElementById("itemName").value = "";
+};
+}
+
+/* ================= RENDER LIST ================= */
+
+function renderLiveList() {
+
+    if (!itemList) return;
+
+    itemList.innerHTML = "";
+
+    const countEl = document.getElementById("itemCount");
+    if (countEl) {
+        countEl.innerText = tempItems.length;
+    }
+
+    tempItems.forEach((item, index) => {
+
+        const div = document.createElement("div");
+        div.className = "live-item";
+
+        div.innerHTML = `
+            <img src="${item.image}" style="cursor:pointer" onclick="openImg('${item.image}')">
+            <div>
+                <strong>${item.item_name || "Unnamed"}</strong><br>
+                <span class="category-badge">${item.category_name}</span>
+            </div>
+            <div style="margin-left:auto;cursor:pointer;color:red;"
+                 onclick="removeItem(${index})">
+                 ✕
+            </div>
+        `;
+
+        itemList.appendChild(div);
+    });
+}
+
+/* ================= REMOVE ITEM ================= */
+
+window.removeItem = function(index) {
+    tempItems.splice(index, 1);
+    renderLiveList();
+};
+
+/* ================= CONFIRM BATCH ================= */
+
+if (confirmBtn) {
+confirmBtn.onclick = async () => {
+
+    if (tempItems.length === 0) {
+        alert("No items to confirm");
+        return;
+    }
+
+    if (!companyId) {
+        alert("Company not selected");
+        return;
+    }
+
+    confirmBtn.disabled = true;
+    confirmBtn.innerText = "Saving...";
+
+    try {
+
+        const response = await apiFetch("/api/batch/finalize/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                company_id: Number(companyId),
+                items: tempItems
+            })
+        });
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+            alert("Session expired. Login again.");
+            localStorage.clear();
+            window.location.replace("/");
+            return;
+        }
+
+        if (response.ok) {
+            window.location.href = "/goods/add/";
+        } else {
+            alert(data.error || "Error saving batch");
+        }
+
+    } catch (err) {
+        console.error(err);
+        alert("Server error");
+    }
+
+    confirmBtn.disabled = false;
+    confirmBtn.innerText = "Confirm";
+};
+}
+
+/* ================= IMAGE MODAL ================= */
+
+window.openImg = function(url){
+  document.getElementById("bigImg").src = url;
+  document.getElementById("imgModal").style.display = "flex";
+}
+
+window.closeImg = function(){
+  document.getElementById("imgModal").style.display = "none";
+}
+
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+
+/* ===== TABLE ===== */
+.table td, .table th{
+  padding:6px;
+  font-size:13px;
+  vertical-align:middle;
+}
+
+.thumb{
+  width:42px;
+  border-radius:6px;
+  cursor:pointer;
+}
+
+/* ===== COMPANY ROW ===== */
+.company-row{
+  background:#f8fafc;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.company-row:hover{
+  background:#eef2ff;
+}
+
+.qty-badge{
+  background:#2563eb;
+  color:white;
+  padding:3px 10px;
+  border-radius:14px;
+  font-size:12px;
+}
+
+/* ===== ITEM ROW ===== */
+.item-row{
+  display:none;
+  background:#ffffff;
+}
+
+/* ===== FILTER BAR ===== */
+.filter-bar{
+  background:#f1f5f9;
+  padding:8px;
+  border-radius:8px;
+  margin-bottom:10px;
+}
+
+.f{
+  height:40px;
+  border-radius:8px;
+  border:1px solid #cbd5e1;
+}
+
+/* ===== MOBILE ===== */
+@media(max-width:768px){
+  .table td,.table th{font-size:12px;}
+  .thumb{width:34px;}
+}
+
+</style>
+
+<div class="container">
+
+<h5 class="mb-2">Inward Checking</h5>
+
+<!-- ===== FILTER ===== -->
+<div class="filter-bar">
+  <div class="row g-2">
+    <div class="col-md-8">
+      <input id="search"
+             class="form-control f"
+             placeholder="Search company or item">
+    </div>
+    <div class="col-md-4 d-flex align-items-center">
+      <label>
+        <input type="checkbox" id="pendingOnly">
+        Show Pending Only
+      </label>
+    </div>
+  </div>
+</div>
+
+<div class="table-responsive">
+
+<table class="table table-bordered" id="goodsTable">
+
+<thead>
+<tr>
+  <th>Company</th>
+  <th>Item / Qty</th>
+  <th>Status</th>
+  <th>Action</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% regroup data by company_name as company_list %}
+
+{% for company in company_list %}
+
+<!-- ===== COMPANY ROW ===== -->
+<tr class="company-row"
+    onclick="toggleCompany('{{ forloop.counter }}')"
+    data-company="{{ company.grouper|lower }}">
+
+  <td>
+    {{ company.grouper }}
+    <span class="text-muted small">(click)</span>
+  </td>
+
+  <td>
+    <span class="qty-badge">
+      {{ company.list|length }} items
+    </span>
+  </td>
+
+  <td>—</td>
+  <td>▼</td>
+</tr>
+
+<!-- ===== ITEM ROWS ===== -->
+{% for i in company.list %}
+<tr class="item-row company-{{ forloop.parentloop.counter }} status-{{ i.status }}">
+
+  <td>
+    {% if i.image %}
+      <img src="{{ i.image.url }}" class="thumb"
+           onclick="openImg('{{ i.image.url }}')">
+    {% endif %}
+  </td>
+
+  <td>
+    {{ i.item_name|default:"Item" }}
+    <div class="text-muted small">Qty: {{ i.count }}</div>
+  </td>
+
+  <td>
+    {% if i.status == 'pending' %}
+      <span class="badge bg-warning">Pending</span>
+    {% else %}
+      <span class="badge bg-success">Received</span>
+    {% endif %}
+  </td>
+
+  <td>
+    {% if i.status == 'pending' %}
+      <a class="btn btn-sm btn-primary"
+         href="{% url 'mark_received' i.id %}">
+        Check
+      </a>
+    {% else %}
+      <span class="badge bg-success">Done</span>
+    {% endif %}
+  </td>
+
+</tr>
+{% endfor %}
+
+{% endfor %}
+
+</tbody>
+</table>
+</div>
+</div>
+
+<!-- ===== IMAGE MODAL ===== -->
+<div class="modal fade" id="imgModal">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header p-2">
+        <span>Image Preview</span>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center">
+        <img id="bigImg" style="width:100%;border-radius:8px;">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+// ===== TOGGLE COMPANY =====
+function toggleCompany(id){
+ document.querySelectorAll('.company-'+id)
+ .forEach(r=>{
+   r.style.display =
+     r.style.display === "table-row" ? "none" : "table-row";
+ });
+}
+
+// ===== IMAGE PREVIEW =====
+function openImg(url){
+ bigImg.src = url;
+ new bootstrap.Modal(imgModal).show();
+}
+
+// ===== FILTER =====
+function applyFilter(){
+ let text = search.value.toLowerCase();
+ let pending = pendingOnly.checked;
+
+ document.querySelectorAll(".company-row").forEach(row=>{
+   let company = row.dataset.company;
+   let showCompany = company.includes(text);
+   row.style.display = showCompany ? "" : "none";
+ });
+
+ document.querySelectorAll(".item-row").forEach(row=>{
+   let rowText = row.innerText.toLowerCase();
+   let isPending = row.classList.contains("status-pending");
+
+   let matchText = rowText.includes(text);
+   let matchPending = !pending || isPending;
+
+   row.style.display = matchText && matchPending ? "table-row" : "none";
+ });
+}
+
+search.addEventListener("keyup", applyFilter);
+pendingOnly.addEventListener("change", applyFilter);
+
+</script>
+
+{% endblock %}

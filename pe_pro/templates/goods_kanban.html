@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+
+/* ===== FILTER BAR ===== */
+.filter-bar{
+  display:flex;
+  gap:10px;
+  margin-bottom:18px;
+  flex-wrap:wrap;
+}
+
+.filter-bar input{
+  height:38px;
+  border-radius:10px;
+  border:1px solid #d1d5db;
+  padding:6px 12px;
+  font-size:14px;
+}
+
+/* ===== GRID ===== */
+.kanban{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
+}
+
+@media(max-width:768px){
+  .kanban{
+    grid-template-columns:1fr;
+  }
+}
+
+/* ===== COLUMN ===== */
+.col-box{
+  background:#f8fafc;
+  border-radius:16px;
+  padding:15px;
+  min-height:70vh;
+}
+
+/* ===== TITLE ===== */
+.k-title{
+  font-size:16px;
+  font-weight:600;
+  margin-bottom:14px;
+}
+
+/* ===== CARD ===== */
+.k-card{
+  background:white;
+  border-radius:14px;
+  padding:16px;
+  margin-bottom:14px;
+  box-shadow:0 6px 18px rgba(0,0,0,.05);
+  cursor:pointer;
+  transition:0.2s ease;
+}
+
+.k-card:hover{
+  transform:translateY(-3px);
+}
+
+/* ===== CATEGORY (BIG) ===== */
+.k-category{
+  font-size:17px;
+  font-weight:700;
+  color:#92400e;
+  margin-bottom:6px;
+}
+
+/* ===== COMPANY (SMALLER) ===== */
+.k-company{
+  font-size:13px;
+  font-weight:500;
+  color:#374151;
+  margin-bottom:6px;
+}
+
+/* ===== META ===== */
+.k-meta{
+  font-size:12px;
+  color:#6b7280;
+  margin-bottom:4px;
+}
+
+/* ===== BADGES ===== */
+.badge{
+  display:inline-block;
+  padding:5px 10px;
+  border-radius:20px;
+  font-size:11px;
+  font-weight:600;
+  margin-right:6px;
+}
+
+.badge-total{ background:#e0e7ff;color:#1e3a8a; }
+.badge-done{ background:#dcfce7;color:#166534; }
+
+</style>
+
+<div class="container">
+<h5 class="mb-4">Inward – Kanban</h5>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <input type="text"
+         id="companyFilter"
+         placeholder="Search company">
+
+  <input type="date"
+         id="dateFilter">
+</div>
+
+<div class="kanban">
+
+<!-- ================= PENDING ================= -->
+<div class="col-box">
+  <div class="k-title text-warning">Pending</div>
+
+  {% for batch in pending %}
+  <div class="k-card position-relative"
+       data-company="{{ batch.company.name|lower }}"
+       data-date="{{ batch.created_at|date:'Y-m-d' }}"
+       onclick="location.href='{% url 'batch_items' batch.batch_id %}'">
+
+    <!-- DELETE BUTTON (ADMIN ONLY) -->
+    {% if request.user.role == "admin" %}
+    <button class="btn btn-sm btn-danger position-absolute"
+            style="top:10px; right:10px; padding:2px 8px;"
+            onclick="deleteBatch(event, '{{ batch.batch_id }}')">
+      ✕
+    </button>
+    {% endif %}
+
+    <!-- CATEGORY FIRST (BIGGER) -->
+    <div class="k-category">
+      {% if batch.categories %}
+          {{ batch.categories|join:", " }}
+      {% else %}
+          No Category
+      {% endif %}
+    </div>
+
+    <!-- COMPANY SMALLER -->
+    <div class="k-company">
+      {{ batch.company.name }}
+    </div>
+
+    <div class="k-meta">
+      📍 {{ batch.company.address|default:"Location not set" }}
+    </div>
+
+    <div class="k-meta">
+      🕒 {{ batch.created_at|date:"d-m-Y h:i A" }}
+    </div>
+
+    <div style="margin-top:8px;">
+      <span class="badge badge-total">
+        Total {{ batch.total }}
+      </span>
+    </div>
+
+  </div>
+  {% empty %}
+  <p class="text-muted small">No pending batches</p>
+  {% endfor %}
+</div>
+
+
+<!-- ================= COMPLETED ================= -->
+<div class="col-box">
+  <div class="k-title text-success">Completed</div>
+
+  {% for batch in completed %}
+  <div class="k-card position-relative"
+       data-company="{{ batch.company.name|lower }}"
+       data-date="{{ batch.created_at|date:'Y-m-d' }}"
+       onclick="location.href='{% url 'batch_items' batch.batch_id %}'">
+
+    <!-- DELETE BUTTON (ADMIN ONLY) -->
+    {% if request.user.role == "admin" %}
+    <button class="btn btn-sm btn-danger position-absolute"
+            style="top:10px; right:10px; padding:2px 8px;"
+            onclick="deleteBatch(event, '{{ batch.batch_id }}')">
+      ✕
+    </button>
+    {% endif %}
+
+    <!-- CATEGORY FIRST -->
+    <div class="k-category">
+      {% if batch.categories %}
+          {{ batch.categories|join:", " }}
+      {% else %}
+          No Category
+      {% endif %}
+    </div>
+
+    <!-- COMPANY SMALLER -->
+    <div class="k-company">
+      {{ batch.company.name }}
+    </div>
+
+    <div class="k-meta">
+      📍 {{ batch.company.address|default:"Location not set" }}
+    </div>
+
+    <div class="k-meta">
+      🕒 {{ batch.created_at|date:"d-m-Y h:i A" }}
+    </div>
+
+    <div style="margin-top:8px;">
+      <span class="badge badge-total">
+        Total {{ batch.total }}
+      </span>
+
+      <span class="badge badge-done">
+        Checked {{ batch.received }}
+      </span>
+    </div>
+
+  </div>
+  {% empty %}
+  <p class="text-muted small">No completed batches</p>
+  {% endfor %}
+</div>
+
+</div>
+</div>
+
+<script>
+const companyFilter = document.getElementById("companyFilter");
+const dateFilter = document.getElementById("dateFilter");
+
+function applyFilter(){
+  const companyText = companyFilter.value.toLowerCase();
+  const dateVal = dateFilter.value;
+
+  document.querySelectorAll(".k-card").forEach(card=>{
+    const company = card.dataset.company;
+    const date = card.dataset.date;
+
+    const matchCompany = company.includes(companyText);
+    const matchDate = !dateVal || date === dateVal;
+
+    card.style.display = (matchCompany && matchDate) ? "" : "none";
+  });
+}
+async function deleteBatch(e, batchId){
+    e.stopPropagation();   // Prevent card click
+
+    const confirmDelete = confirm("Are you sure you want to delete this batch?");
+    if(!confirmDelete) return;
+
+    const token = localStorage.getItem("access");
+
+    const res = await fetch(`/api/batch/delete/${batchId}/`,{
+        method:"DELETE",
+        headers:{
+            "Authorization":"Bearer " + token
+        }
+    });
+
+    if(res.status === 403){
+        alert("Only admin can delete.");
+        return;
+    }
+
+    if(res.ok){
+        // remove card visually
+        e.target.closest(".k-card").remove();
+    }else{
+        alert("Delete failed");
+    }
+}
+companyFilter.addEventListener("keyup", applyFilter);
+dateFilter.addEventListener("change", applyFilter);
+</script>
+
+{% endblock %}

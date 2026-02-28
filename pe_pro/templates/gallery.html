@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+  background:#f3f4f6;
+}
+
+.gallery-header{
+  font-size:20px;
+  font-weight:600;
+  margin-bottom:20px;
+}
+
+/* FILTER BAR */
+.filter-bar{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  margin-bottom:25px;
+  flex-wrap:wrap;
+}
+
+.filter-bar input,
+.filter-bar select{
+  padding:6px 12px;
+  border-radius:8px;
+  border:1px solid #d1d5db;
+}
+
+.date-section{
+  margin-bottom:30px;
+}
+
+.date-title{
+  font-weight:600;
+  font-size:15px;
+  margin-bottom:12px;
+  color:#374151;
+}
+
+.image-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(120px, 1fr));
+  gap:12px;
+}
+
+.image-grid img{
+  width:100%;
+  height:120px;
+  object-fit:cover;
+  border-radius:12px;
+  cursor:pointer;
+  transition:.2s;
+}
+
+.image-grid img:hover{
+  transform:scale(1.03);
+}
+
+/* MODAL */
+.img-modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.7);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:9999;
+}
+
+.img-box{
+  background:#fff;
+  padding:10px;
+  border-radius:12px;
+  max-width:90%;
+  max-height:90%;
+  position:relative;
+}
+
+.img-box img{
+  max-width:100%;
+  max-height:80vh;
+  border-radius:8px;
+}
+
+.close-btn{
+  position:absolute;
+  top:8px;
+  right:8px;
+  background:#ef4444;
+  color:#fff;
+  border:none;
+  border-radius:50%;
+  width:28px;
+  height:28px;
+  font-weight:bold;
+}
+
+</style>
+
+<div class="container">
+
+<div class="gallery-header">
+  Gallery
+</div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  
+
+  <select id="categoryFilter">
+    <option value="">All Categories</option>
+    {% for cat in categories %}
+      <option value="{{ cat }}">{{ cat }}</option>
+    {% endfor %}
+  </select>
+  <input type="date" id="dateFilter">
+  <button class="btn btn-outline-secondary btn-sm"
+          onclick="clearFilter()">
+    Clear
+  </button>
+</div>
+
+{% for date, items in grouped_items.items %}
+
+<div class="date-section"
+     data-date="{{ date|date:'Y-m-d' }}">
+
+  <div class="date-title">
+    {{ date|date:"d-m-Y" }}
+  </div>
+
+  <div class="image-grid">
+
+    {% for item in items %}
+      <img src="{{ item.image.url }}"
+           data-category="{{ item.category.name }}"
+           onclick="openImg('{{ item.image.url }}')">
+    {% endfor %}
+
+  </div>
+
+</div>
+
+{% empty %}
+<p>No images available</p>
+{% endfor %}
+
+</div>
+
+<!-- IMAGE MODAL -->
+<div class="img-modal" id="imgModal" onclick="closeImg()">
+  <div class="img-box" onclick="event.stopPropagation()">
+    <button class="close-btn" onclick="closeImg()">×</button>
+    <img id="bigImg">
+  </div>
+</div>
+
+<script>
+
+/* IMAGE MODAL */
+function openImg(url){
+  document.getElementById("bigImg").src = url;
+  document.getElementById("imgModal").style.display = "flex";
+}
+
+function closeImg(){
+  document.getElementById("imgModal").style.display = "none";
+}
+
+/* FILTER LOGIC */
+const dateInput = document.getElementById("dateFilter");
+const categoryInput = document.getElementById("categoryFilter");
+
+function applyFilters(){
+
+  const selectedDate = dateInput.value;
+  const selectedCategory = categoryInput.value;
+
+  document.querySelectorAll(".date-section").forEach(section => {
+
+    const sectionDate = section.dataset.date;
+    let dateMatch = !selectedDate || sectionDate === selectedDate;
+
+    let visibleImages = 0;
+
+    section.querySelectorAll("img").forEach(img => {
+
+      const imgCategory = img.dataset.category;
+      let categoryMatch = !selectedCategory || imgCategory === selectedCategory;
+
+      if(dateMatch && categoryMatch){
+        img.style.display = "";
+        visibleImages++;
+      }else{
+        img.style.display = "none";
+      }
+
+    });
+
+    section.style.display = visibleImages > 0 ? "" : "none";
+
+  });
+
+}
+
+dateInput.addEventListener("change", applyFilters);
+categoryInput.addEventListener("change", applyFilters);
+
+function clearFilter(){
+  dateInput.value = "";
+  categoryInput.value = "";
+  applyFilters();
+}
+
+</script>
+
+{% endblock %}

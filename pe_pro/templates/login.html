@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+
+<style>
+
+/* ===== FULL HEIGHT FIX ===== */
+html, body{
+    height:100%;
+    margin:0;
+    overflow:hidden;   /* 🚀 removes scrolling */
+}
+
+body{
+    background:#f1f3f6;
+}
+
+/* ===== WRAPPER ===== */
+.login-wrapper{
+    height:100vh;               /* full screen */
+    display:flex;
+    align-items:center;
+}
+
+/* ===== SIDES ===== */
+.brand-side{
+    background: rgb(237,28,36);
+    color:white;
+    border-radius:20px 0 0 20px;
+}
+
+.form-side{
+    border-radius:0 20px 20px 0;
+    background:white;
+}
+
+/* ===== LOGO ===== */
+.login-logo{
+    width:210px;
+    height:auto;
+    margin-bottom:12px;
+}
+
+/* ===== FORM ===== */
+.form-label{
+    color: rgb(66, 66, 66);
+}
+
+.form-control{
+    height:44px;
+    border-radius:10px;
+    border:1px solid #dcdfe6;
+}
+
+.btn-primary{
+    height:44px;
+    border-radius:10px;
+    background: rgb(237,28,36);
+    border:none;
+}
+
+.btn-primary:hover{
+    background: rgb(255, 0, 8);
+}
+
+.sub-text{
+    color:#ffffff;
+    font-size:14px;
+}
+
+/* ===== TABLET OPTIMIZATION ===== */
+@media(min-width:768px) and (max-width:1024px){
+  .col-md-9{ max-width: 94%; }
+  .login-logo{ width:110px; }
+  .brand-side{ padding:10px; }
+  .p-md-5{ padding:24px !important; }
+  h5{ font-size:17px; }
+  .form-control{ height:42px; }
+  .btn-primary{ height:42px; }
+}
+
+/* ===== MOBILE ===== */
+@media(max-width:768px){
+  body{
+      overflow:none;   /* allow scroll only on mobile */
+  }
+  .login-wrapper{ padding-bottom: 150px;}
+  .brand-side{display:none;}
+  .form-side{border-radius:16px;}
+
+}
+
+</style>
+
+<div class="container h-100">
+<div class="row justify-content-center login-wrapper align-items-center">
+<div class="col-md-9">
+<div class="card border-0 shadow-sm">
+<div class="row g-0">
+
+<div class="col-md-6 brand-side d-flex align-items-center justify-content-center">
+<div class="text-center p-4">
+<img src="{% static 'img/register.png' %}" class="login-logo">
+<p class="sub-text">Inventory & Goods Tracking System</p>
+</div>
+</div>
+
+<div class="col-md-6 form-side">
+<div class="p-4 p-md-5">
+
+<h5 class="mb-4" style="color: rgb(237,28,36)">Login</h5>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-danger">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<form id="loginForm">
+
+    <div class="mb-3">
+        <label class="form-label">Username</label>
+        <input name="username"
+               class="form-control"
+               placeholder="Enter username"
+               required>
+    </div>
+
+    <div class="mb-4 position-relative">
+        <label class="form-label">Password</label>
+
+        <input id="pass"
+               name="password"
+               type="password"
+               class="form-control"
+               placeholder="Enter password"
+               required>
+
+        <span onclick="toggle()"
+              style="position:absolute; right:12px; top:36px; cursor:pointer;">
+            👁
+        </span>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100 mt-5">
+        Login
+    </button>
+
+</form>
+
+</div>
+</div>
+
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const form = document.getElementById("loginForm");
+    const submitBtn = form.querySelector("button[type='submit']");
+
+    form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const username = form.querySelector("input[name='username']").value.trim();
+        const password = form.querySelector("input[name='password']").value.trim();
+
+        if (!username || !password) {
+            alert("Please enter username and password");
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Logging in...";
+
+        try {
+            const response = await fetch("/api/login/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+
+                localStorage.clear();
+
+                localStorage.setItem("access", data.access);
+                localStorage.setItem("refresh", data.refresh);
+                localStorage.setItem("username", data.username);
+                localStorage.setItem("role", data.role);
+
+                if (data.role === "staff") {
+                    window.location.replace("/goods/kanban/");
+                } else {
+                    window.location.replace("/dashboard/");
+                }
+            } else {
+                alert(data.error || "Invalid login");
+            }
+
+        } catch (error) {
+            alert("Server error. Please try again.");
+        }
+
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Login";
+    });
+
+});
+
+function toggle(){
+    const input = document.getElementById("pass");
+    input.type = input.type === "password" ? "text" : "password";
+}
+
+</script>
+
+{% endblock %}

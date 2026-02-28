@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<style>
+
+/* ===== PAGE TITLE ===== */
+.page-title{
+  font-size:18px;
+  font-weight:600;
+  margin-bottom:8px;
+}
+
+/* ===== SEARCH BAR ===== */
+.search-box{
+  background:#f1f5f9;
+  padding:8px;
+  border-radius:10px;
+  margin-bottom:8px;
+}
+
+.f{
+  height:42px;
+  border-radius:8px;
+  border:1px solid #cbd5e1;
+}
+
+/* ===== TABLE CARD ===== */
+.log-card{
+  background:rgb(43, 14, 14);
+  border-radius:12px;
+  padding:6px;
+}
+
+/* ===== TABLE ===== */
+.table th{
+  background:#0f172a;
+  color:white;
+  font-weight:500;
+  font-size:13px;
+}
+
+.table td{
+  vertical-align:middle;
+  font-size:13px;
+  padding:6px;
+}
+
+/* ===== BADGE ===== */
+.badge{
+  font-size:11px;
+  padding:4px 8px;
+}
+
+/* ===== MOBILE ===== */
+@media(max-width:768px){
+
+  .table td,
+  .table th{
+    font-size:12px;
+    padding:4px;
+  }
+
+  .hide-m{
+    display:none;
+  }
+
+  .search-box{
+    padding:6px;
+  }
+}
+
+/* ===== TABLET ===== */
+@media(min-width:769px) and (max-width:1024px){
+
+  .table td,
+  .table th{
+    font-size:13px;
+  }
+
+}
+
+</style>
+
+
+
+<div class="container">
+
+<div class="page-title">
+Activity Log
+</div>
+
+
+<!-- ===== SEARCH ===== -->
+<div class="search-box">
+
+<input id="search"
+       class="form-control f"
+       placeholder="Search company, item, user, status...">
+
+</div>
+
+<h1></h1>
+
+<!-- ===== TABLE ===== -->
+<div class="log-card">
+
+<div class="table-responsive">
+
+<table class="table table-bordered" id="logTable">
+
+<thead>
+<tr>
+<th>Goods</th>
+
+<th>Created By</th>
+<th>Created Time</th>
+
+<th>Checked By</th>
+<th>Checked Time</th>
+
+<th>Status</th>
+</tr>
+</thead>
+
+
+
+<tbody>
+
+{% for i in data %}
+
+<tr>
+
+<!-- GOODS -->
+<td>
+{{ i.company }}
+<div class="text-muted small">
+{{ i.item }}
+</div>
+</td>
+
+
+<!-- CREATED -->
+<td>
+{{ i.created_user }}
+</td>
+
+<td>
+{% if i.created_time %}
+{{ i.created_time|date:"d-m-Y h:i A" }}
+{% else %}
+-
+{% endif %}
+</td>
+
+
+<!-- CHECKED -->
+<td>
+{{ i.checked_user }}
+</td>
+
+<td>
+{% if i.checked_at %}
+{{ i.checked_at|date:"d-m-Y h:i A" }}
+{% else %}
+-
+{% endif %}
+</td>
+
+
+<!-- STATUS -->
+<td>
+{% if i.status == 'pending' %}
+<span class="badge bg-warning">Pending</span>
+{% else %}
+<span class="badge bg-success">Received</span>
+{% endif %}
+</td>
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+</div>
+
+</div>
+
+
+
+<script>
+
+// ===== SAME LIVE FILTER (NO CHANGE) =====
+
+search.addEventListener("keyup", function(){
+
+ let v = this.value.toLowerCase();
+
+ document.querySelectorAll("#logTable tbody tr")
+ .forEach(tr => {
+
+   let text = tr.innerText.toLowerCase();
+
+   tr.style.display =
+       text.includes(v) ? "" : "none";
+
+ });
+
+});
+
+</script>
+
+{% endblock %}

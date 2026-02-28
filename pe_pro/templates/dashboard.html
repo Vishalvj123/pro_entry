@@ -1,0 +1,341 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<style>
+.page-title{
+  font-size:18px;
+  font-weight:600;
+  margin-bottom:10px;
+}
+.filter-bar{
+  background:#e9ecf1;
+  padding:12px;
+  border-radius:10px;
+  margin-bottom:14px;
+}
+.f-input{
+  height:42px;
+  border-radius:8px;
+  border:1px solid #cfd4da;
+  padding-left:36px;
+  font-size:14px;
+}
+.search-wrap{
+  position:relative
+}
+.search-icon{
+  position:absolute;
+  left:12px;
+  top:11px;
+  color:#6b7280;
+  font-size:14px;
+}
+.dropdown-box{
+  position:absolute;
+  top:100%;
+  left:0;
+  right:0;
+  background:#fff;
+  border:1px solid #e5e7eb;
+  border-top:none;
+  max-height:220px;
+  overflow-y:auto;
+  z-index:999;
+  border-radius:0 0 8px 8px;
+  display:none;
+}
+.dropdown-box div{
+  padding:10px;
+  cursor:pointer;
+}
+.dropdown-box div:hover{
+  background:#f1f5f9;
+}
+.stats{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  margin-bottom:14px;
+}
+.stat-box{
+  background:#fff;
+  border-radius:10px;
+  padding:12px;
+  text-align:center;
+  box-shadow:0 2px 8px rgba(0,0,0,.06);
+}
+.stat-num{
+  font-size:22px;
+  font-weight:700;
+}
+.stat-label{
+  font-size:12px;
+  color:#6b7280;
+}
+</style>
+
+<div class="page-title">Dashboard</div>
+
+<div class="filter-bar">
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input id="company" class="form-control f-input"
+               placeholder="Type company name" autocomplete="off">
+        <div id="companyDropdown" class="dropdown-box"></div>
+      </div>
+    </div>
+
+    <div class="col-md-5">
+      <div class="search-wrap">
+        <span class="search-icon">📍</span>
+        <input id="location" class="form-control f-input"
+               placeholder="GPS location" readonly>
+      </div>
+    </div>
+
+    <div class="col-md-3 d-grid">
+      <button id="goBtn" class="btn btn-success" style="display:none">
+        GO
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat-box">
+    <div class="stat-num" id="statToday">0</div>
+    <div class="stat-label">Today</div>
+  </div>
+  <div class="stat-box clickable" onclick="goToPending()">
+    <div class="stat-num" id="statPending">0</div>
+    <div class="stat-label">Pending</div>
+  </div>
+  <div class="stat-box clickable" onclick="goToPending()">
+    <div class="stat-num" id="statCompleted">0</div>
+    <div class="stat-label">Completed</div>
+  </div>
+</div>
+
+<script>
+
+/* ================= GLOBAL API HELPER ================= */
+
+function apiFetch(url, options = {}) {
+
+    const token = localStorage.getItem("access");
+
+    if (!options.headers) {
+        options.headers = {};
+    }
+
+    if (token) {
+        options.headers["Authorization"] = "Bearer " + token;
+    }
+
+    return fetch(url, options);
+}
+
+
+/* ================= ELEMENTS ================= */
+
+const companyInput = document.getElementById("company");
+const dropdown = document.getElementById("companyDropdown");
+const goBtn = document.getElementById("goBtn");
+const locationInput = document.getElementById("location");
+
+let selectedCompanyId = null;
+
+
+/* ================= AUTOCOMPLETE ================= */
+
+companyInput.addEventListener("keyup", async () => {
+
+    const name = companyInput.value.trim();
+
+    if (name.length < 2) {
+        dropdown.style.display = "none";
+        goBtn.style.display = "none";
+        return;
+    }
+
+    const res = await apiFetch(`/company/autocomplete/?q=${encodeURIComponent(name)}`);
+
+    if (!res.ok) return;
+
+    const data = await res.json();
+
+    dropdown.innerHTML = "";
+
+    if (data.length) {
+
+        data.forEach(c => {
+            const div = document.createElement("div");
+            div.innerText = c.name;
+            div.dataset.id = c.id;
+            div.dataset.name = c.name;
+            dropdown.appendChild(div);
+        });
+
+    } else {
+
+        const div = document.createElement("div");
+        div.innerText = `Create "${name}"`;
+        div.dataset.create = "true";
+        div.dataset.name = name;
+        dropdown.appendChild(div);
+    }
+
+    dropdown.style.display = "block";
+});
+
+
+/* ================= DROPDOWN CLICK ================= */
+
+dropdown.addEventListener("click", async function (e) {
+
+    const name = e.target.dataset.name;
+    const id = e.target.dataset.id;
+    const create = e.target.dataset.create;
+
+    if (!name) return;
+
+    dropdown.style.display = "none";
+    companyInput.value = name;
+
+    if (create) {
+
+        const response = await apiFetch("/api/create-company/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ name: name })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert("Error creating company");
+            return;
+        }
+
+        selectedCompanyId = result.id;
+
+    } else {
+        selectedCompanyId = id;
+    }
+
+    localStorage.setItem("company_id", selectedCompanyId);
+    localStorage.setItem("company_name", name);
+
+    goBtn.style.display = "block";
+
+    fetchGPS();
+});
+
+
+/* ================= GPS ================= */
+
+function fetchGPS() {
+
+    if (!navigator.geolocation) {
+        locationInput.value = "GPS not supported";
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+
+        async (pos) => {
+
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+
+            let locationText = "";
+
+            try {
+                const res = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+                );
+
+                const data = await res.json();
+
+                locationText = data?.display_name || `Lat:${lat}, Lng:${lng}`;
+
+            } catch (err) {
+                locationText = `Lat:${lat}, Lng:${lng}`;
+            }
+
+            locationInput.value = locationText;
+
+            const companyName = localStorage.getItem("company_name");
+
+            if (!companyName) return;
+
+            try {
+
+                await apiFetch("/company/location/save/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        company: companyName,
+                        location: locationText,
+                        lat: lat,
+                        lon: lng
+                    })
+                });
+
+            } catch (err) {
+                console.error("Failed to save location");
+            }
+
+        },
+
+        () => {
+            locationInput.value = "Location denied";
+        }
+    );
+}
+
+
+/* ================= GO BUTTON ================= */
+
+goBtn.addEventListener("click", function () {
+
+    if (!localStorage.getItem("company_id")) {
+        alert("Select company properly");
+        return;
+    }
+
+    window.location.href = "{% url 'goods_add' %}";
+});
+
+
+/* ================= DASHBOARD STATS ================= */
+
+async function loadRecent() {
+
+    const res = await apiFetch("/api/goods/recent/");
+
+    if (!res.ok) return;
+
+    const data = await res.json();
+
+    document.getElementById("statToday").innerText = data.stats?.today || 0;
+    document.getElementById("statPending").innerText = data.stats?.pending || 0;
+    document.getElementById("statCompleted").innerText = data.stats?.completed || 0;
+}
+
+function goToPending(){
+    window.location.href = "/goods/kanban/";
+}
+
+loadRecent();
+setInterval(loadRecent, 10000);
+
+</script>
+
+{% endblock %}
